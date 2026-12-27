@@ -144,7 +144,7 @@ html{scroll-snap-type:y proximity}body{padding-bottom:var(--fold)}
 :root[data-device=phalanx]{--sig:#ff4a12;--tint:#d9ccb9}:root[data-device=phalanx][data-theme=dark]{--tint:#33190f}
 </style></head><body><noscript>Four Max for Live devices: Veery, Pandora, Nightjar and Phalanx. This page needs JavaScript to draw them.</noscript>
 <script>
-const BASE = "downloads/", ZIP = "Vorspier devices 1.0 beta.zip";
+const BASE = "downloads/", ZIP = "Vorspier devices 1.0 beta.zip", fileAt = n => encodeURI(BASE + (BASE.startsWith('http') ? n.replace(/ /g, '-') : n));
 var Poster = (function () {
 'use strict';
 const PAL = { dark: { bg: '#0a0a0a', pic: '#0a0a0a', tx: '#f5f3ec', dim: '#a9a8a2', ln: '#343432', time: '#ff4a12', pitch: '#6d9bff', feel: '#ffb1ee', space: '#eef225', amt: '#f5f3ec', ink: '#0a0a0a', rail: '#f5f3ec', rk: '#0a0a0a', rd: '#5c5b57' }, light: { bg: '#f4f2eb', pic: '#d0d7d6', tx: '#0a0a0a', dim: '#4c4e4d', ln: '#0a0a0a', time: '#ff4a12', pitch: '#6d9bff', feel: '#ffb1ee', space: '#eef225', amt: '#fffefa', ink: '#0a0a0a', rail: '#0a0a0a', rk: '#f5f3ec', rd: '#a9a8a2' } };
@@ -3254,9 +3254,10 @@ class View {
     ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { const h = this.held; this.held = null; if (h && h.up) h.up(); })); cv.addEventListener('dblclick', e => this.twice(e));
     cv.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { this.over = true; model.paint(); } }); cv.addEventListener('pointerleave', () => { this.over = false; model.paint(); });
     new ResizeObserver(() => this.draw(true)).observe(cv);
+    new IntersectionObserver(l => { if (l[l.length - 1].isIntersecting) this.draw(true, 600); }, { root: document, rootMargin: '500px 0px' }).observe(cv);
   }
-  draw(full = true) {
-    const cv = this.cv, w = cv.clientWidth, m = this.m, K = m.K, c = this.crop, b = cv.getBoundingClientRect(); if (!w) return; if (b.bottom < -80 || b.top > innerHeight + 80) { this.still = null; return; }
+  draw(full = true, near = 80) {
+    const cv = this.cv, w = cv.clientWidth, m = this.m, K = m.K, c = this.crop, b = cv.getBoundingClientRect(); if (!w) return; if (b.bottom < -near || b.top > innerHeight + near) { this.still = null; return; }
     const k = w * Math.min(3, devicePixelRatio || 1) / c[2], W = Math.round(c[2] * k), H = Math.round(c[3] * k); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const x = cv.getContext('2d'), at = g => { g.setTransform(k, 0, 0, k, -c[0] * k, -c[1] * k); g.globalAlpha = 1; return K.pen.canvas(g); }; m.S.theme = m.S.look = THEME;
     if (full || !this.still || this.still.width !== W || this.still.height !== H) { const s = this.still && this.still.width === W && this.still.height === H ? this.still : document.createElement('canvas'); if (s !== this.still) { s.width = W; s.height = H; this.still = s; } K.face(at(s.getContext('2d')), m); this.hits = m.S.hits; this.win = m.S.W; }
     x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.drawImage(this.still, 0, 0); K.live(at(x), m, x); this.veil(x, k);
@@ -3313,7 +3314,7 @@ function row(m, id, help) {
   else { const g = el(`<div class="seg" role="group" aria-label="${esc(n)}">${words.map((w, i) => K.usable(id, w) ? `<button data-i="${i}">${esc(w)}</button>` : '').join('')}</div>`); r.append(g); g.onclick = e => { const b = e.target.closest('button'); if (b) m.put(id, +b.dataset.i); }; upd = () => $$('button', g).forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === m.raw(id))); }
   const p = help ? el('<p></p>') : null; if (p) r.append(p); const all = () => { const y = q ? K.why(id, m) : ''; r.classList.toggle('off', !!y); if (p) p.textContent = y || (K.HELP[id] || q && q.info || '').replace(/\.$/, ''); upd(); }; m.rows.push(all); all(); return r;
 }
-const get = (cls = 'btn') => `<a class="${cls}" href="${encodeURI(BASE + KIT.file.split('/').pop())}" download>Download ${TEXT.version}</a>`;
+const get = (cls = 'btn') => `<a class="${cls}" href="${fileAt(KIT.file.split('/').pop())}" download>Download ${TEXT.version}</a>`;
 function glance() { const L = KIT.LABELS, g = el(`<figure><div class="glance"><canvas class="dev" style="width:100%"></canvas>${L.map((l, i) => `<div class="l ${l[0]} ${l[1]}" data-n="${i + 1}" style="left:${l[3]}%;--p:${l[4]}"><span>${l[2]}</span></div>`).join('')}</div><ol class="glist">${L.map((l, i) => `<li><b>${i + 1}</b>${l[2]}</li>`).join('')}</ol></figure>`), cv = $('canvas', g); new View(cv, make(KIT, KIT.still || {}), 'all', 'The whole ' + KIT.name + ' device with its parts named'); new ResizeObserver(() => { const h = cv.offsetHeight; $$('.l', g).forEach(l => l.style.setProperty('--y', h * l.style.getPropertyValue('--p') / 100 + 'px')); }).observe(cv); return g; }
 function tries(m) { const d = el(`<div class="tries">${TEXT.tries.map((t, i) => `<button data-i="${i}" aria-pressed="false"><b>${esc(t.t)}</b><span>${esc(t.d)}</span></button>`).join('')}</div>`); d.onclick = e => { const b = e.target.closest('button'); if (!b) return; const t = TEXT.tries[b.dataset.i]; m.load(t.set, t); m.go('main'); $$('button', d).forEach(x => x.setAttribute('aria-pressed', x === b)); if (Player.model !== m) Player.start(m); }; return d; }
 const steps = () => `<ol class="steps">${TEXT.first.map(t => `<li>${esc(t)}</li>`).join('')}</ol>`, help = () => `<div class="qa">${TEXT.wrong.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`;
@@ -3936,7 +3937,7 @@ const WAVE = (() => { let p = 'M0 169'; for (let i = 0; i <= 157; i++) { const a
 function home() {
   HERE = 'Home'; MODELS = Object.values(MINE); MODELS.forEach(q => { q.views = []; q.rows = []; q.focus = null; q.S.page = 'main'; }); document.title = 'Vorspier devices'; document.documentElement.dataset.device = 'veery'; document.body.className = 'home'; document.body.style.overflow = '';
   const lone = n => n === 'Synth', color = n => lone(n) ? 'var(--pap)' : DEVICES[n].KIT.sig;
-  document.body.innerHTML = `<header class="bar">${LOGO}<button class="btn" data-look>${HALF}</button></header><main><div class="say"><h1>Four devices,<br>one chain</h1><div><p role="status"></p><div class="btns"><button class="btn main go"><span></span><i></i></button><button class="btn all"></button><button class="btn beat" ${GROOVE ? '' : 'hidden'}>Groove</button><a class="btn" href="${encodeURI(BASE + ZIP)}" download>Download all four</a></div></div></div>
+  document.body.innerHTML = `<header class="bar">${LOGO}<button class="btn" data-look>${HALF}</button></header><main><div class="say"><h1>Four devices,<br>one chain</h1><div><p role="status"></p><div class="btns"><button class="btn main go"><span></span><i></i></button><button class="btn all"></button><button class="btn beat" ${GROOVE ? '' : 'hidden'}>Groove</button><a class="btn" href="${fileAt(ZIP)}" download>Download all four</a></div></div></div>
 <div class="flow">${FLOW.map(n => `<section data-n="${n}" style="--c:${color(n)}"><button class="cap"><b>${n}</b>${lone(n) ? '<em></em>' : '<i></i>'}<span>${SAY[n]}</span><u></u></button><div class="pic">${lone(n) ? WAVE : '<canvas></canvas>'}</div>${lone(n) ? '<p class="more1">Press for another</p>' : `<a class="more1" href="#${n.toLowerCase()}">Read about ${n}</a>`}</section>`).join('')}</div></main>`;
   $$('.flow section').forEach(d => {
     const n = d.dataset.n; if (!lone(n)) { const v = new View($('canvas', d), MINE[n], 'pic', 'What ' + n + ' does now'); v.down = () => null; v.hot = () => false; v.twice = () => {}; }
