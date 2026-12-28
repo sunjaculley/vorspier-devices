@@ -3407,7 +3407,13 @@ class Base {
 class View {
   constructor(cv, model, crop, label) {
     this.cv = cv; this.m = model; this.crop = typeof crop === 'string' ? CROPS[crop] : crop; model.views.push(this); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', label || 'The ' + model.K.name + ' device. The same settings are listed beside it.'); cv.style.aspectRatio = this.crop[2] + '/' + this.crop[3];
-    cv.addEventListener('pointerdown', e => { if (e.button) return; this.over = true; closeMenu(); this.held = this.down(e); if (this.held) cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointermove', e => { if (this.held) this.drag(e); else if (e.pointerType === 'mouse') cv.style.cursor = this.hot(e) ? 'pointer' : 'default'; });
+    cv.addEventListener('pointerdown', e => { if (e.button) return; this.over = true; closeMenu(); this.undo = e.pointerType === 'touch' ? model.save() : null; this.held = this.down(e); if (this.held) cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointermove', e => { if (this.held) this.drag(e); else if (e.pointerType === 'mouse') cv.style.cursor = this.hot(e) ? 'pointer' : 'default'; });
+    cv.addEventListener('touchstart', e => { const t = e.touches[0]; this.from = [t.clientX, t.clientY]; this.keep = null; }, { passive: true });
+    cv.addEventListener('touchmove', e => {
+      const h = this.held, t = e.touches[0]; if (!e.cancelable || e.touches.length > 1 || !h || !h.move) return;
+      if (this.keep === null) this.keep = this.unit() > .6 && (!h.side || !this.from || Math.abs(t.clientX - this.from[0]) >= Math.abs(t.clientY - this.from[1])); if (this.keep) e.preventDefault();
+    }, { passive: false });
+    cv.addEventListener('pointercancel', () => { const u = this.undo; this.undo = null; if (u) u(); });
     ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { const h = this.held; this.held = null; if (h && h.up) h.up(); })); cv.addEventListener('dblclick', e => this.twice(e));
     cv.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { this.over = true; model.paint(); } }); cv.addEventListener('pointerleave', () => { this.over = false; model.paint(); });
     new ResizeObserver(() => this.draw(true)).observe(cv);
@@ -3531,7 +3537,7 @@ const VEERY = (() => {
       const S = m.S, box = D.controls(S.page, S); for (const id in SEG) if (inside(box[id], x, y)) { const r = box[id], n = SPEC[id].words.length, f = SEG[id] === 'col' ? (y - r[1]) / r[3] : (x - r[0]) / r[2]; let i = Math.min(n - 1, Math.floor(f * n)); if (id === 'listen') i = 1 - i; return m.put(id, i); }
       if (inside(box.offKick, x, y)) return m.put('offKick', m.V.offKick ? 0 : 1); const h = D.hit(S, x, y); if (!h) return;
       if (h.type === 'tab') m.go(h.id); else if (h.type === 'menu') { if (h.id !== 'run') menu(m, h.id, e); } else if (h.type === 'vary') m.vary(h.id); else if (h.type === 'button') m.press(h.id); else if (h.type === 'key') m.scaleKey(h.id); else if (h.type === 'pad') m.pad(h.id, e.shiftKey); else if (h.type === 'pass') { if (m.step < 0) { S.at = h.id; m.changed(); } }
-      else if (h.type === 'lane') { const g = { lane: h.id, add: !m.V[h.id].includes(h.step), move: a => dab(m, g, D.stepAt(a)) }; dab(m, g, h.step); return g; }
+      else if (h.type === 'lane') { const g = { side: true, lane: h.id, add: !m.V[h.id].includes(h.step), move: a => dab(m, g, D.stepAt(a)) }; dab(m, g, h.step); return g; }
       else if (h.type === 'tile') { const f = D.at01(h.id, m.V[h.id]); m.touch(h.id); m.paint(); return { move(a, b, v) { const w = D.from01(h.id, f + (v.clientX - e.clientX - (v.clientY - e.clientY)) / 170); m.put(h.id, h.id === 'loop' ? E.PARAMS.loop.list.indexOf(w) : w); } }; }
     },
     begin(m) { m.S.at = 0; m.changed(); }, rest(m) { m.step = -1; m.S.next = 0; m.paint(); },
@@ -3737,7 +3743,7 @@ const KIT = (() => {
     chordAt(i) { const s = E.scaleOf(this.S.V), d = [0, 2, 0, 3][i % 4] % s.length; return X.base0(this.S.V) + s[d]; }
     line() { return this.thin || (this.thin = this.play(this.S.note, 0, this.S.V.seed, this.S.prev)); }
   }
-  const drag = (m, id, x, y, px, st, side, from) => { const l = X.limits(id), low = /^(map|inv|spr)/.test(id) ? 1 : l[0]; let last = X.toRaw(id, m.V), moved = false; m.S.tip = ''; return { move(a, b) { const v = E.clamp(from + Math.round((side ? a - x : y - b) / px / st) * st, low, l[1]); if (v === last || !moved && Math.abs(a - x) + Math.abs(b - y) < 2 && !side) return; moved = true; last = v; X.apply(m.V, id, v); m.changed(); } }; };
+  const drag = (m, id, x, y, px, st, side, from) => { const l = X.limits(id), low = /^(map|inv|spr)/.test(id) ? 1 : l[0]; let last = X.toRaw(id, m.V), moved = false; m.S.tip = ''; return { side, move(a, b) { const v = E.clamp(from + Math.round((side ? a - x : y - b) / px / st) * st, low, l[1]); if (v === last || !moved && Math.abs(a - x) + Math.abs(b - y) < 2 && !side) return; moved = true; last = v; X.apply(m.V, id, v); m.changed(); } }; };
   const K = {
     name: 'Pandora', file: 'Pandora/versions/Pandora 1.0 beta 8.amxd', sig: '#a873ff', tint: ['#dbd5e8', '#241c33'], Model, SPEC, HELP: {}, OWN: ['sel'], pen: D.pen, any: 'run',
     SPOT: { '@pic': [406, 0, 314, 147], '@row': [406, 147, 314, 22], '@pages': [0, 33, 78, 96], '@ab': [0, 146, 78, 23], '@set': [78, 0, 328, 169], '@table': [78, 0, 247, 169], '@small': [325, 0, 81, 169], '@side': [720, 0, 94, 88], '@print': [720, 88, 94, 81], '@title': [406, 0, 182, 36], '@keys': [588, 0, 132, 28] },
@@ -3889,7 +3895,7 @@ const KIT = (() => {
       const S = m.S, V = m.V, id = underBox(K.boxes(m), x, y); if (inside(D.starts, x, y)) { popup(Object.keys(X.STARTS), -1, e, i => { m.past1(); m.begin(Object.keys(X.STARTS)[i]); m.changed(); }); return; }
       if (id) return SPEC[id].kind === 'toggle' ? m.put(id, m.raw(id) ? 0 : 1) : SPEC[id].kind === 'menu' ? menu(m, id, e) : dragger(m, id, e);
       const h = D.find(S, x, y); if (!h) return; if (h.type === 'tab') m.go(h.id); else if (h.type === 'button') m.press(h.id); else if (h.type === 'pad') m.pad(h.id);
-      else if (h.type === 'steps') { const len = V.live.base.len, at = D.stepAt(S, x), i = E.mod(at, len), before = V.live.base.on.slice(), open = !before[i], w0 = S.W.first; let was = i; m.past1(); E.drawSteps(V, before, i, i, open); m.changed(); return { move(a) { const [lo, hi] = D.span(S), j = E.clamp(D.stepAt(S, E.clamp(a, lo, hi)) - (S.W.first - w0) - at + i, 0, len - 1); if (j === was) return; was = j; E.drawSteps(V, before, i, j, open); m.changed(); } }; }
+      else if (h.type === 'steps') { const len = V.live.base.len, at = D.stepAt(S, x), i = E.mod(at, len), before = V.live.base.on.slice(), open = !before[i], w0 = S.W.first; let was = i; m.past1(); E.drawSteps(V, before, i, i, open); m.changed(); return { side: true, move(a) { const [lo, hi] = D.span(S), j = E.clamp(D.stepAt(S, E.clamp(a, lo, hi)) - (S.W.first - w0) - at + i, 0, len - 1); if (j === was) return; was = j; E.drawSteps(V, before, i, j, open); m.changed(); } }; }
       else if (h.type === 'pocket') { const b = V.bend, s = V.skew; let tilt = false; m.touch('bend'); m.paint(); const one = (k, v) => X.apply(V, k, v); return { move(a, c) { if (Math.abs(c - y) > 6) tilt = true; const n = one('bend', b + (a - x) * .9), q = tilt && one('skew', s - (c - y) * 1.4); if (n || q) m.changed(); } }; }
     },
     twice(m, x, y) { const h = D.find(m.S, x, y); if (h && h.type === 'pocket' && !underBox(K.boxes(m), x, y)) { X.apply(m.V, 'bend', 0); X.apply(m.V, 'skew', 0); m.changed(); } },
@@ -4148,7 +4154,7 @@ document.body.innerHTML = `<header class="tabs"><a class="homeward" href="#home"
 const main = $('main'), toc = $('.toc'), bay = $('.bay'), fold = $('.fold'), whole = $('.bay .desk'); let last = null;
 new View(whole, m, 'all');
 const card = (id, cls, html) => { const s = el(`<section class="card ${cls}" id="${low}-${id}">${html}</section>`); main.append(s); return s; }, group = t => { last = el(`<section><h3>${esc(t)}</h3></section>`); $('div', toc).append(last); }, link = (id, t) => last.append(el(`<a href="#${low}-${id}">${esc(t)}</a>`));
-group('Start'); const hero = card('top', 'hero', `<div class="wrap"><h1>${TEXT.name}</h1></div><div class="wrap pair"><p class="lead">${TEXT.intro}</p><div><p class="note big">${TEXT.hero}</p><p class="note tiny">The pictures on this page are live: slide a setting sideways and watch it change. Play is at the foot if you want to hear ${NAME}. The whole chain together sounds best on a computer.</p><div class="btns" style="margin-top:18px">${get()}</div></div></div>`);
+group('Start'); const hero = card('top', 'hero', `<div class="wrap"><h1>${TEXT.name}</h1></div><div class="wrap pair"><p class="lead">${TEXT.intro}</p><div><p class="note big">${TEXT.hero}</p><p class="note tiny">The pictures on this page are live: slide a setting up or sideways and watch it change. Play is at the foot if you want to hear ${NAME}. The whole chain together sounds best on a computer.</p><div class="btns" style="margin-top:18px">${get()}</div></div></div>`);
 card('chain', 'source', ''); link('chain', 'The chain'); fill();
 card('begin', '', `<div class="wrap pair"><h2 class="t">First sound, in Live</h2><div>${steps()}</div></div>`); link('begin', 'First sound');
 const G = card('glance', '', '<div class="wrap"><h2 class="t">The whole device</h2></div><div class="wrap g"></div>'); $('.g', G).append(glance()); link('glance', 'The whole device');
